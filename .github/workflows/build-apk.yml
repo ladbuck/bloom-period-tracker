@@ -1,0 +1,161 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  # Pinned so builds are reproducible. Bump deliberately (and run the tests).
+  FLUTTER_VERSION: '3.50.x'
+
+jobs:
+  # If a bloom-source.zip was uploaded through the GitHub website, extract it
+  # into the repo, commit the files and delete the zip. Otherwise do nothing.
+  unpack:
+    name: Unpack uploaded source
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.done.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Extract bloom-source.zip
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('bloom-source.zip') != ''
+        run: |
+          unzip -o -q bloom-source.zip -d .
+          git rm -q bloom-source.zip
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Unpack uploaded source"
+          git push
+          echo "Unpacked and committed $(git ls-files | wc -l) files."
+
+      - id: done
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Analyze & test
+    needs: unpack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Unit & widget tests
+        run: flutter test
+
+  build:
+    name: Build release APK
+    needs: [unpack, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      # Optional but recommended: a stable signing key so new APKs install as
+      # updates over old ones. See README → "Signing".
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            {
+              echo "storeFile=upload-keystore.jks"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=${KEY_ALIAS:-upload}"
+              echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } > android/key.properties
+            echo "Signing with the release keystore from repository secrets."
+          else
+            echo "::warning::No signing secrets set — the APK is signed with a temporary debug key. Add ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD so updates install over previous versions."
+          fi
+
+      - name: Build APK
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Name the APK
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed -E 's/version: *([^+]+).*/\1/')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Bloom-v${VERSION}-build${{ github.run_number }}.apk"
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bloom-v${{ env.VERSION }}-build${{ github.run_number }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.unpack.outputs.sha }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v${VERSION}-build${{ github.run_number }}"
+          fi
+          cat > notes.md <<EOF
+          **Bloom ${VERSION}** (build ${{ github.run_number }}, commit ${SHA::7})
+
+          ### Install on Android
+          1. Download **Bloom-v${VERSION}-build${{ github.run_number }}.apk** below on your phone.
+          2. Open it. If asked, allow your browser or Files app to *install unknown apps*.
+          3. Tap **Install**.
+          EOF
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+            --title "Bloom ${VERSION} (build ${{ github.run_number }})" \
+            --notes-file notes.md \
+            --target "$SHA" \
+            --latest
