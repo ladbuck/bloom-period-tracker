@@ -67,6 +67,8 @@ for folder, scale in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), (
     save(legacy, 'mipmap-' + folder, 'ic_launcher.png', int(48 * scale))
     save(fg, 'mipmap-' + folder, 'ic_launcher_foreground.png', int(108 * scale))
     save(stat, 'drawable-' + folder, 'ic_stat_bloom.png', int(24 * scale))
+    # Splash logo must be a plain bitmap (the launcher icon is adaptive on API 26+).
+    save(legacy, 'drawable-' + folder, 'splash_logo.png', int(96 * scale))
 
 os.makedirs('docs', exist_ok=True)
 legacy.resize((512, 512), Image.LANCZOS).save('docs/icon.png', optimize=True)

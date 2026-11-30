@@ -120,7 +120,7 @@ class _EditPeriodScreenState extends State<EditPeriodScreen> {
                         const SizedBox(height: 10),
                         MonthGrid(
                           month: month,
-                          cellHeight: 60,
+                          cellHeight: 62,
                           dayBuilder: (context, day) => _cell(day, t),
                         ),
                       ],
@@ -145,12 +145,20 @@ class _EditPeriodScreenState extends State<EditPeriodScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            isToday ? 'Today' : '${day.day}',
-            style: TextStyle(
-              fontSize: isToday ? 11 : 13,
-              fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-              color: future ? BloomColors.muted : BloomColors.plum,
+          SizedBox(
+            height: 18,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isToday ? 'Today' : '${day.day}',
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: isToday ? 11 : 13,
+                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                  color: future ? BloomColors.muted : BloomColors.plum,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 5),

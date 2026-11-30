@@ -69,6 +69,10 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Recommended by flutter_local_notifications: avoids a crash on Android 12L+
+    // when desugaring is enabled (flutter/flutter#110658).
+    implementation("androidx.window:window:1.0.0")
+    implementation("androidx.window:window-java:1.0.0")
 }
 
 flutter {
