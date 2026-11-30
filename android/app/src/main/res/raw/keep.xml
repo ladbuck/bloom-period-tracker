@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stop R8 resource shrinking from removing icons referenced only from Dart. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_bloom,@mipmap/ic_launcher,@mipmap/ic_launcher_foreground" />

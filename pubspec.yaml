@@ -1,0 +1,27 @@
+name: bloom
+description: "Bloom – a private, offline period and cycle tracker."
+publish_to: 'none'
+
+# version: <name>+<build>. CI overrides the build number with the GitHub run number,
+# so every APK can be installed over the previous one.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.5.0
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.0
+  intl: ^0.20.2
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
