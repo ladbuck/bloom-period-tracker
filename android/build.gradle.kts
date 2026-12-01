@@ -22,3 +22,12 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Android lint's release checks ("lintVital") crash on some plugin sources when
+// Gradle runs on JDK 17 (NoSuchMethodError: List.removeLast). They only report
+// issues and are not needed to produce the APK, so skip them.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+        enabled = false
+    }
+}
