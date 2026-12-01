@@ -261,8 +261,10 @@ class _HistoryCard extends StatelessWidget {
                   children: [
                     _LegendDot(color: BloomColors.teal),
                     SizedBox(width: 6),
-                    Text('Ovulation (dark = detected)',
-                        style: TextStyle(fontSize: 12, color: BloomColors.muted)),
+                    Flexible(
+                      child: Text('Ovulation (dark = detected)',
+                          style: TextStyle(fontSize: 12, color: BloomColors.muted)),
+                    ),
                   ],
                 ),
               ],

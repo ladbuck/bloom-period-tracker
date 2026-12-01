@@ -257,7 +257,9 @@ class CalendarLegend extends StatelessWidget {
           children: [
             dot,
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 12, color: BloomColors.muted)),
+            Flexible(
+              child: Text(label, style: const TextStyle(fontSize: 12, color: BloomColors.muted)),
+            ),
           ],
         );
     Widget dot(Color fill, {Color? border, bool dashed = false}) => SizedBox(

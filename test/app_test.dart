@@ -4,6 +4,7 @@ import 'package:bloom/data/day_log.dart';
 import 'package:bloom/logic/dates.dart';
 import 'package:bloom/screens/insights_screen.dart';
 import 'package:bloom/screens/settings_screen.dart';
+import 'package:bloom/screens/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -163,6 +164,13 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapNav(tester, 'Today');
+    await tester.scrollUntilVisible(
+      find.text('Coming up'),
+      300,
+      scrollable: find
+          .descendant(of: find.byType(TodayScreen), matching: find.byType(Scrollable))
+          .first,
+    );
     expect(find.text('Coming up'), findsOneWidget);
     await drain(tester);
   });

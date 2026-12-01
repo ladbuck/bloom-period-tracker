@@ -269,12 +269,14 @@ class _OptionChip extends StatelessWidget {
               children: [
                 Text(option.emoji, style: const TextStyle(fontSize: 15)),
                 const SizedBox(width: 6),
-                Text(
-                  option.label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : BloomColors.plum,
+                Flexible(
+                  child: Text(
+                    option.label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : BloomColors.plum,
+                    ),
                   ),
                 ),
               ],
