@@ -635,9 +635,11 @@ class CycleEngine {
     }
 
     var chance = PregnancyChance.low;
+    OvulationSource? source;
     if (w != null) {
       final diff = daysBetween(d, w.ovulation);
       chance = (diff >= 0 && diff <= 2) ? PregnancyChance.high : PregnancyChance.medium;
+      if (ovulation) source = w.source;
     }
 
     return DayInfo(
@@ -651,7 +653,7 @@ class CycleEngine {
       cycleDay: cycleDay,
       phase: phase,
       chance: chance,
-      ovulationSource: ovulation ? w?.source : null,
+      ovulationSource: source,
     );
   }
 
