@@ -132,18 +132,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapNav(tester, 'Insights');
-    expect(find.text('Cycle history'), findsOneWidget);
-    expect(find.text('Regular'), findsOneWidget);
-    expect(find.text('What Bloom has learned'), findsOneWidget);
     final insightsList = find.descendant(
       of: find.byType(InsightsScreen),
       matching: find.byType(Scrollable),
     );
-    await tester.scrollUntilVisible(
-      find.text('Weight'),
-      300,
-      scrollable: insightsList.first,
-    );
+    // Top to bottom, scrolling as needed.
+    for (final label in ['Regular', 'What Bloom has learned', 'Cycle history', 'Your patterns', 'Weight']) {
+      await tester.scrollUntilVisible(find.text(label), 300, scrollable: insightsList.first);
+      expect(find.text(label), findsOneWidget);
+    }
     expect(find.text('Basal body temperature'), findsOneWidget);
 
     await tapNav(tester, 'Settings');
