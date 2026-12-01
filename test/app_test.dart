@@ -3,6 +3,7 @@ import 'package:bloom/data/cycle_store.dart';
 import 'package:bloom/data/day_log.dart';
 import 'package:bloom/logic/dates.dart';
 import 'package:bloom/screens/insights_screen.dart';
+import 'package:bloom/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +114,8 @@ void main() {
     await tester.tap(find.text("Today's log"));
     await tester.pumpAndSettle();
     expect(find.text('Menstrual flow'), findsOneWidget);
+    await tester.ensureVisible(find.text('Headache'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Headache'));
     await tester.pump();
     await tester.tap(find.descendant(of: find.byType(AppBar), matching: find.text('Save')));
@@ -131,6 +134,7 @@ void main() {
     await tapNav(tester, 'Insights');
     expect(find.text('Cycle history'), findsOneWidget);
     expect(find.text('Regular'), findsOneWidget);
+    expect(find.text('What Bloom has learned'), findsOneWidget);
     final insightsList = find.descendant(
       of: find.byType(InsightsScreen),
       matching: find.byType(Scrollable),
@@ -145,6 +149,21 @@ void main() {
     await tapNav(tester, 'Settings');
     expect(find.text('PROFILE'), findsOneWidget);
     expect(find.text('Cycle length'), findsOneWidget);
+    final settingsList = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Google Drive backup'),
+      300,
+      scrollable: settingsList.first,
+    );
+    expect(find.text('Import from Flo'), findsOneWidget);
+    await tester.tap(find.text('Google Drive backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tapNav(tester, 'Today');
     expect(find.text('Coming up'), findsOneWidget);

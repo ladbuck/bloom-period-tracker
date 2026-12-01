@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../content/phase_content.dart';
 import '../data/cycle_store.dart';
+import '../logic/cycle_engine.dart';
 import '../logic/dates.dart';
 import '../theme.dart';
 import '../widgets/calendar_widgets.dart';
@@ -151,8 +152,11 @@ class _DayDetail extends StatelessWidget {
     } else if (info.isPredictedPeriod) {
       status = 'Predicted period';
       statusColor = BloomColors.roseDeep;
+    } else if (info.isOvulation && info.ovulationSource != null) {
+      status = 'Ovulation detected from your ${ovulationSourceLabel(info.ovulationSource!)}';
+      statusColor = BloomColors.tealDeep;
     } else if (info.isOvulation) {
-      status = 'Ovulation (estimated) · high chance of pregnancy';
+      status = 'Ovulation (most likely day) · high chance of pregnancy';
       statusColor = BloomColors.tealDeep;
     } else if (info.isFertile) {
       status = 'Fertile window · ${chanceLabel(info.chance).toLowerCase()} chance of pregnancy';

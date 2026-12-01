@@ -12,14 +12,16 @@ Built with Flutter. The APK is compiled automatically by GitHub Actions.</p>
 ## Features
 
 - **Today** — a cycle ring showing days until your next period, current period day or how late it is, plus cycle day, phase and pregnancy chance.
-- **Predictions** — next periods, fertile window and ovulation for the year ahead, learned from your last 6 cycles (outliers ignored).
+- **Learns from you** — recency-weighted cycle averages that ignore missed logs, a likely date *range* with a confidence level, ovulation detected from basal temperature, LH tests and cervical mucus, your own luteal phase, and symptoms that recur before your period ("cramps likely Dec 10").
 - **Calendar** — month view with logged periods, predicted periods (dashed), fertile days and ovulation; tap any day for details.
 - **Edit period** — Flo-style editor: tick the days of each period; tapping a new start day fills in your usual period length.
-- **Daily log** — flow, 15 symptoms, 13 moods, sex & sex drive, discharge, basal body temperature, weight, water and notes.
-- **Insights** — average cycle and period length, regularity, cycle history bars with estimated ovulation, top symptoms and moods, BBT and weight charts.
+- **Daily log** — flow, LH ovulation test, 15 symptoms, 13 moods, sex & sex drive, discharge, basal body temperature, weight, water and notes.
+- **Insights** — average cycle and period length, regularity, what Bloom has learned (confidence, accuracy on your own history, luteal phase), cycle history with detected ovulation, your symptom patterns, BBT and weight charts.
 - **Reminders** — period coming (1–3 days before), fertile window, and a daily check-in, all scheduled on the phone.
-- **Privacy** — no account, no internet permission, no analytics. Optional PIN lock. Data is excluded from cloud backups.
-- **Backup & restore** — copy all data as JSON to the clipboard and paste it back on any phone.
+- **Privacy** — no ads, no analytics, no account needed. Optional PIN lock. Internet is used only for the optional encrypted Drive backup.
+- **Encrypted Google Drive sync** — sign in with Google; data is encrypted on the phone (AES-256-GCM, key from your passphrase) and stored in Bloom's hidden folder in *your* Drive. Sync between phones, newest change per day wins.
+- **Import from Flo** — read the data export Flo emails you (JSON or password-protected zip) and learn from your whole history.
+- **Backup & restore** — also copy all data as JSON to the clipboard and paste it back on any phone.
 
 ## Install on your phone
 
@@ -86,10 +88,28 @@ android/                         Android project (Kotlin, Gradle KTS)
 tool/make_icons.py               regenerates launcher and notification icons
 ```
 
+## Google Drive backup — one-time setup
+
+Drive sync needs a free Google Cloud project for the app (done once by the developer, not by each user):
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), create a project (e.g. *Bloom*).
+2. **APIs & Services → Library** → enable **Google Drive API**.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform) → External → app name *Bloom*, your email → add the scope `.../auth/drive.appdata` → **Publish app**. Google lists `drive.appdata` as a non-sensitive scope, so no security review is needed.
+4. **Credentials → Create credentials → OAuth client ID → Android**: package `com.ladbuck.bloom`, SHA-1 of your signing key (`keytool -list -v -keystore upload-keystore.jks`).
+5. **Create another OAuth client ID → Web application** (no URLs needed). Copy its **client ID**.
+6. Put the web client ID in `lib/config.dart` (or pass `--dart-define=GOOGLE_WEB_CLIENT_ID=...`) and rebuild.
+
+The client ID is not secret. Until it is set, the Backup & sync screen says the feature isn't switched on.
+
 ## How predictions work
 
-- Consecutive logged days (a one-day gap is allowed) form a period.
-- Cycle length = days between period starts, averaged over the last 6 cycles between 15 and 60 days. Until you have history, your settings are used.
-- Ovulation is estimated 14 days (configurable luteal phase) before the next period. The fertile window is the 5 days before ovulation, ovulation day and the day after; the 3 days up to ovulation are marked *high* chance.
+- **Periods**: consecutive logged days (a one-day gap is allowed).
+- **Cycle length**: days between period starts, averaged over the last 8 cycles with more weight on recent ones. Cycles outside 15–60 days, and likely missed logs (about double the usual length), are ignored. Until you have history, your settings are used.
+- **Range & confidence**: the next period is shown as a range based on how much your cycles vary; confidence rises with more, steadier cycles.
+- **Ovulation detection**: a sustained basal temperature rise ("3 over 6": three readings above the highest of the previous six, the third ≥ 0.2 °C higher) → ovulation the day before the rise; a positive LH test → ovulation the next day; otherwise the last day of fertile-quality (egg-white/watery) mucus.
+- **Luteal phase**: learned from detected ovulations (ovulation → next period), blended with your setting (14 days by default). Once ovulation is detected in the current cycle, the next period is predicted from it — usually the tightest prediction.
+- **Fertile window**: the 5 days before ovulation, ovulation day and the day after (Wilcox et al., NEJM 1995), widened to cover the range of your recent cycle lengths; the 3 days up to ovulation are *high* chance.
+- **Patterns**: a symptom or mood counts as a pattern when it appears in the week around your period in at least half (and ≥3) of your recent cycles.
+- **Accuracy**: Insights replays your history, predicting each period from the cycles before it, and shows how often it was within 2 days.
 
 > **Disclaimer:** Bloom gives estimates from what you log. It is not a method of contraception and does not provide medical advice.

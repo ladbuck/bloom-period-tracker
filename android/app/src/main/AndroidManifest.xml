@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Reminders (flutter_local_notifications). No internet permission:
-         Bloom never sends your data anywhere. -->
+    <!-- Internet is used only for the optional, end-to-end encrypted backup
+         to the user's own Google Drive. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Reminders (flutter_local_notifications). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>

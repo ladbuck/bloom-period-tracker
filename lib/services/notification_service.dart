@@ -122,12 +122,12 @@ class NotificationService {
       }
 
       if (s.fertileReminder && engine.hasData) {
-        for (final ov in engine.upcomingOvulations.take(3)) {
+        for (final w in engine.upcomingWindows.take(3)) {
           await at(
-            addDays(ov, -5),
+            w.start,
             _morning,
             'Fertile window starts today',
-            'Higher chance of pregnancy for the next 6 days. Ovulation expected ${fmtShort(ov)}.',
+            'Higher chance of pregnancy until ${fmtShort(w.end)}. Ovulation most likely ${fmtShort(w.ovulation)}.',
           );
         }
       }

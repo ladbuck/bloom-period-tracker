@@ -55,6 +55,17 @@ class LogCatalog {
     ],
   );
 
+  static const lh = LogCategory(
+    id: 'lh',
+    title: 'Ovulation test (LH)',
+    color: Color(0xFF12808C),
+    singleChoice: true,
+    options: [
+      LogOption('negative', 'Negative', '➖'),
+      LogOption('positive', 'Positive', '➕'),
+    ],
+  );
+
   static const symptoms = LogCategory(
     id: 'symptoms',
     title: 'Symptoms',
@@ -139,6 +150,7 @@ class LogCatalog {
 class DayLog {
   DayLog({
     this.flow,
+    this.lh,
     Set<String>? symptoms,
     Set<String>? moods,
     Set<String>? sex,
@@ -153,6 +165,9 @@ class DayLog {
         discharge = discharge ?? <String>{};
 
   String? flow;
+
+  /// Ovulation (LH) test result: 'negative' or 'positive'.
+  String? lh;
   Set<String> symptoms;
   Set<String> moods;
   Set<String> sex;
@@ -172,6 +187,7 @@ class DayLog {
 
   bool get isEmpty =>
       flow == null &&
+      lh == null &&
       symptoms.isEmpty &&
       moods.isEmpty &&
       sex.isEmpty &&
@@ -193,6 +209,8 @@ class DayLog {
         return discharge;
       case 'flow':
         return {if (flow != null) flow!};
+      case 'lh':
+        return {if (lh != null) lh!};
     }
     return <String>{};
   }
@@ -201,6 +219,10 @@ class DayLog {
   void toggle(LogCategory category, String id) {
     if (category.id == 'flow') {
       flow = flow == id ? null : id;
+      return;
+    }
+    if (category.id == 'lh') {
+      lh = lh == id ? null : id;
       return;
     }
     final set = selectionFor(category.id);
@@ -222,6 +244,9 @@ class DayLog {
     if (flow != null) {
       final o = LogCatalog.flow.byId(flow!);
       if (o != null) out.add(LogOption(o.id, '${o.label} flow', '🩸'));
+    }
+    if (lh != null) {
+      out.add(LogOption('lh', 'LH test ${lh == 'positive' ? 'positive' : 'negative'}', '🧪'));
     }
     for (final c in LogCatalog.multi) {
       for (final id in selectionFor(c.id)) {
@@ -245,6 +270,7 @@ class DayLog {
 
   DayLog copy() => DayLog(
         flow: flow,
+        lh: lh,
         symptoms: {...symptoms},
         moods: {...moods},
         sex: {...sex},
@@ -257,6 +283,7 @@ class DayLog {
 
   Map<String, dynamic> toJson() => {
         if (flow != null) 'flow': flow,
+        if (lh != null) 'lh': lh,
         if (symptoms.isNotEmpty) 'symptoms': symptoms.toList(),
         if (moods.isNotEmpty) 'moods': moods.toList(),
         if (sex.isNotEmpty) 'sex': sex.toList(),
@@ -274,6 +301,7 @@ class DayLog {
 
   factory DayLog.fromJson(Map<String, dynamic> j) => DayLog(
         flow: j['flow'] is String ? j['flow'] as String : null,
+        lh: j['lh'] is String ? j['lh'] as String : null,
         symptoms: _strings(j['symptoms']),
         moods: _strings(j['moods']),
         sex: _strings(j['sex']),

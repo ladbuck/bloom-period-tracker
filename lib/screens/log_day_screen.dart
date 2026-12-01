@@ -101,6 +101,8 @@ class _LogDayScreenState extends State<LogDayScreen> {
             ),
             const SizedBox(height: 14),
             _categoryCard(LogCatalog.flow),
+            const SizedBox(height: 14),
+            _categoryCard(LogCatalog.lh),
             for (final c in LogCatalog.multi) ...[
               const SizedBox(height: 14),
               _categoryCard(c),
@@ -111,6 +113,12 @@ class _LogDayScreenState extends State<LogDayScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SectionTitle('Body'),
+                  const Text(
+                    'Take your temperature right after waking, before getting up. '
+                    'Bloom uses it to detect ovulation.',
+                    style: TextStyle(fontSize: 12, color: BloomColors.muted, height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(

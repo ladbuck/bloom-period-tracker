@@ -108,6 +108,7 @@ class TodayScreen extends StatelessWidget {
             const SizedBox(height: 16),
             _TodayLogCard(store: store),
             const SizedBox(height: 16),
+            _HeadsUpCard(engine: e),
             Row(
               children: [
                 Expanded(
@@ -232,7 +233,10 @@ class _StatusCard extends StatelessWidget {
           eyebrow = 'Period in';
           headline = plural(n, 'day');
         }
-        if (info.isOvulation) {
+        final detected = e.currentOvulation;
+        if (detected != null && detected.reliable && !t.isBefore(detected.date)) {
+          sub = 'Ovulation detected ${fmtShort(detected.date)} from your ${ovulationSourceLabel(detected.source)}';
+        } else if (info.isOvulation) {
           sub = 'Ovulation day · high chance of pregnancy';
         } else if (info.isFertile) {
           sub = 'Fertile window · ${chanceLabel(info.chance).toLowerCase()} chance of pregnancy';
@@ -300,6 +304,10 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ),
+          if (e.hasData && e.nextStartEarliest != null && !info.isPeriod) ...[
+            const SizedBox(height: 12),
+            _RangeLine(engine: e),
+          ],
           const SizedBox(height: 16),
           for (final a in actions)
             Padding(
@@ -399,8 +407,8 @@ class _UpcomingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nextStart = engine.predictedStarts.isEmpty ? null : engine.predictedStarts.first;
-    final ovs = engine.upcomingOvulations;
-    final nextOv = ovs.isEmpty ? null : ovs.first;
+    final windows = engine.upcomingWindows;
+    final next = windows.isEmpty ? null : windows.first;
 
     Widget row(String emoji, String label, String value, Color color) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -430,11 +438,15 @@ class _UpcomingCard extends StatelessWidget {
           const SectionTitle('Coming up'),
           if (nextStart != null)
             row('🩸', 'Next period', fmtShort(nextStart), BloomColors.roseDeep),
-          if (nextOv != null)
-            row('🌼', 'Fertile window',
-                '${fmtShort(addDays(nextOv, -5))} – ${fmtShort(addDays(nextOv, 1))}', BloomColors.tealDeep),
-          if (nextOv != null) row('🥚', 'Ovulation', fmtShort(nextOv), BloomColors.tealDeep),
+          if (next != null)
+            row('🌼', 'Fertile window', '${fmtShort(next.start)} – ${fmtShort(next.end)}',
+                BloomColors.tealDeep),
+          if (next != null)
+            row(next.source == null ? '🥚' : '✅', next.source == null ? 'Ovulation (likely)' : 'Ovulation (detected)',
+                fmtShort(next.ovulation), BloomColors.tealDeep),
           row('🔁', 'Average cycle', plural(engine.avgCycleLength, 'day'), BloomColors.plum),
+          row('🌙', engine.lutealSamples > 0 ? 'Luteal phase (learned)' : 'Luteal phase',
+              plural(engine.lutealLength, 'day'), BloomColors.plum),
         ],
       ),
     );
@@ -520,6 +532,120 @@ class _PhaseCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+String confidenceLabel(PredictionConfidence c) {
+  switch (c) {
+    case PredictionConfidence.low:
+      return 'Low';
+    case PredictionConfidence.medium:
+      return 'Medium';
+    case PredictionConfidence.high:
+      return 'High';
+  }
+}
+
+class _RangeLine extends StatelessWidget {
+  const _RangeLine({required this.engine});
+
+  final CycleEngine engine;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = engine.nextStartEarliest!;
+    final to = engine.nextStartLatest!;
+    final n = engine.usedCycleLengths.length;
+    final basis = engine.currentOvulation?.reliable == true
+        ? 'from your detected ovulation'
+        : (n == 0 ? 'from your settings' : 'from ${plural(n, 'cycle')}');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: BloomColors.blush,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Text(
+            engine.isLate
+                ? 'Expected ${fmtShort(engine.expectedNextStart!)}'
+                : 'Likely ${fmtShort(from)} – ${fmtShort(to)}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${confidenceLabel(engine.confidence)} confidence · $basis',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, color: BloomColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Symptoms Bloom has learned to expect soon.
+class _HeadsUpCard extends StatelessWidget {
+  const _HeadsUpCard({required this.engine});
+
+  final CycleEngine engine;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = engine.today;
+    final soon = engine
+        .symptomPatterns()
+        .where((p) => !p.nextDate.isBefore(t) && daysBetween(t, p.nextDate) <= 10)
+        .take(4)
+        .toList();
+    if (soon.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: BloomCard(
+        color: const Color(0xFFFFFBF3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionTitle('🔮 Heads-up'),
+            for (final p in soon)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.option.emoji, style: const TextStyle(fontSize: 18)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                            text: '${p.option.label} ',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(
+                            text: sameDay(p.nextDate, t)
+                                ? 'likely today'
+                                : 'likely around ${fmtShort(p.nextDate)}',
+                          ),
+                          TextSpan(
+                            text: '\n${p.hits} of your last ${p.cycles} cycles',
+                            style: const TextStyle(fontSize: 12, color: BloomColors.muted),
+                          ),
+                        ]),
+                        style: const TextStyle(height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

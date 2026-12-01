@@ -109,6 +109,11 @@ class CalendarDayCell extends StatelessWidget {
       dashed = true;
       textColor = BloomColors.roseDeep;
       weight = FontWeight.w700;
+    } else if (info.isOvulation && info.ovulationSource != null) {
+      // Detected from temperature / LH / mucus.
+      fill = BloomColors.tealDeep;
+      textColor = Colors.white;
+      weight = FontWeight.w800;
     } else if (info.isOvulation) {
       fill = BloomColors.tealSoft;
       border = BloomColors.tealDeep;
@@ -276,6 +281,7 @@ class CalendarLegend extends StatelessWidget {
         item(dot(Colors.transparent, border: BloomColors.rose, dashed: true), 'Predicted'),
         item(dot(BloomColors.tealSoft), 'Fertile'),
         item(dot(BloomColors.tealSoft, border: BloomColors.tealDeep), 'Ovulation'),
+        item(dot(BloomColors.tealDeep), 'Detected ovulation'),
       ],
     );
   }

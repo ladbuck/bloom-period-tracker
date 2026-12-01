@@ -72,7 +72,11 @@ class InsightsScreen extends StatelessWidget {
             cycles: e.usableCycleLengths.length,
           ),
           const SizedBox(height: 14),
+          _LearningCard(engine: e),
+          const SizedBox(height: 14),
           _HistoryCard(history: history, average: e.avgCycleLength),
+          const SizedBox(height: 14),
+          _PatternsCard(patterns: e.symptomPatterns()),
           const SizedBox(height: 14),
           _FrequencyCard(
             title: 'Top symptoms',
@@ -257,7 +261,7 @@ class _HistoryCard extends StatelessWidget {
                   children: [
                     _LegendDot(color: BloomColors.teal),
                     SizedBox(width: 6),
-                    Text('Estimated ovulation',
+                    Text('Ovulation (dark = detected)',
                         style: TextStyle(fontSize: 12, color: BloomColors.muted)),
                   ],
                 ),
@@ -335,7 +339,7 @@ class _HistoryCard extends StatelessWidget {
                         width: 14,
                         height: 14,
                         decoration: BoxDecoration(
-                          color: BloomColors.teal,
+                          color: c.ovulationSource != null ? BloomColors.tealDeep : BloomColors.teal,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 2),
                         ),
@@ -562,4 +566,116 @@ class _LinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _LinePainter oldDelegate) =>
       oldDelegate.points != points || oldDelegate.color != color;
+}
+
+
+/// What Bloom has learned and how accurate it is for this user.
+class _LearningCard extends StatelessWidget {
+  const _LearningCard({required this.engine});
+
+  final CycleEngine engine;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = engine.backtest();
+    final detected = engine.detectedOvulations.values.where((o) => o.reliable).length;
+    Widget row(String emoji, String label, String value, {String? note}) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 28, child: Text(emoji, style: const TextStyle(fontSize: 18))),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    if (note != null)
+                      Text(note,
+                          style: const TextStyle(fontSize: 12, color: BloomColors.muted, height: 1.35)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ],
+          ),
+        );
+    final confidence = switch (engine.confidence) {
+      PredictionConfidence.low => 'Low',
+      PredictionConfidence.medium => 'Medium',
+      PredictionConfidence.high => 'High',
+    };
+    return BloomCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('What Bloom has learned'),
+          row('🎯', 'Prediction confidence', confidence,
+              note: 'Based on ${plural(engine.usedCycleLengths.length, 'cycle')}'
+                  '${engine.cycleSd > 0 ? ', usually ±${engine.cycleSd.toStringAsFixed(1)} days' : ''}.'),
+          if (b != null)
+            row('📏', 'Accuracy on your history', '${(b.within2Days * 100).round()}%',
+                note: 'Of your last ${b.cycles} periods, this share would have been predicted '
+                    'within 2 days (average error ${b.meanAbsError.toStringAsFixed(1)} days).'),
+          row('🌙', 'Luteal phase', plural(engine.lutealLength, 'day'),
+              note: engine.lutealSamples > 0
+                  ? 'Learned from ${plural(engine.lutealSamples, 'detected ovulation')}.'
+                  : 'Default. Log morning temperature or LH tests so Bloom can learn yours.'),
+          row('🥚', 'Ovulations detected', '$detected',
+              note: 'From temperature rises and positive LH tests.'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Symptoms and moods that recur at the same point of the cycle.
+class _PatternsCard extends StatelessWidget {
+  const _PatternsCard({required this.patterns});
+
+  final List<SymptomPattern> patterns;
+
+  @override
+  Widget build(BuildContext context) {
+    return BloomCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Your patterns'),
+          if (patterns.isEmpty)
+            const Text(
+              'Keep logging symptoms and moods around your period. After a few cycles '
+              'Bloom will spot what tends to come back, and warn you ahead of time.',
+              style: TextStyle(color: BloomColors.muted, height: 1.4),
+            )
+          else
+            for (final p in patterns.take(8))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 28, child: Text(p.option.emoji, style: const TextStyle(fontSize: 18))),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.option.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            'Usually ${p.timingLabel} · ${p.hits} of ${p.cycles} cycles',
+                            style: const TextStyle(fontSize: 12, color: BloomColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(fmtShort(p.nextDate),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: p.category.color)),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 }

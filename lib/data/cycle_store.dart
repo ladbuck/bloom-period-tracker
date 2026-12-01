@@ -11,18 +11,27 @@ import 'day_log.dart';
 import 'settings.dart';
 
 /// Single source of truth for the app. Everything lives on the device in
-/// SharedPreferences as one JSON document — no account, no network.
+/// SharedPreferences as one JSON document. Each day carries a change
+/// timestamp so two phones can be merged day-by-day when syncing.
 class CycleStore extends ChangeNotifier {
   CycleStore._(this._prefs);
 
   static const storageKey = 'bloom.data.v1';
   static const backupFormat = 'bloom-backup';
+  static const syncFormat = 'bloom-sync';
 
   final SharedPreferences _prefs;
   final Set<DateTime> _periodDays = {};
   final Map<String, DayLog> _logs = {};
+
+  /// Day key → milliseconds since epoch of the last change to that day.
+  final Map<String, int> _stamps = {};
+  int _settingsStamp = 0;
   Settings _settings = Settings();
   CycleEngine? _engine;
+
+  /// Increases with every local edit (not with merges from sync).
+  int localRevision = 0;
 
   /// Called whenever something that affects reminders changes.
   void Function(CycleStore store)? onScheduleChanged;
@@ -51,6 +60,15 @@ class CycleStore extends ChangeNotifier {
 
   bool get hasPin => _settings.hasPin;
 
+  Map<DateTime, DayLog> get _logsByDate {
+    final out = <DateTime, DayLog>{};
+    _logs.forEach((k, v) {
+      final d = tryParseKey(k);
+      if (d != null) out[d] = v;
+    });
+    return out;
+  }
+
   CycleEngine get engine {
     final now = todayDate();
     final cached = _engine;
@@ -60,6 +78,7 @@ class CycleStore extends ChangeNotifier {
       defaultCycleLength: _settings.cycleLength,
       defaultPeriodLength: _settings.periodLength,
       lutealLength: _settings.lutealLength,
+      logs: _logsByDate,
       now: now,
     );
   }
@@ -70,15 +89,25 @@ class CycleStore extends ChangeNotifier {
 
   // ---------------------------------------------------------------- writing
 
+  static int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  void _touch(Iterable<DateTime> days) {
+    final t = _now;
+    for (final d in days) {
+      _stamps[dateKey(d)] = t;
+    }
+  }
+
   void _changed({bool schedule = true}) {
     _engine = null;
+    localRevision++;
     _persist();
     notifyListeners();
     if (schedule) onScheduleChanged?.call(this);
   }
 
   void _persist() {
-    _prefs.setString(storageKey, jsonEncode(_toJson(includePin: true)));
+    _prefs.setString(storageKey, jsonEncode(_toJson(includePin: true, includeStamps: true)));
   }
 
   /// Marks a new period starting on [day] and fills in the usual period
@@ -87,11 +116,13 @@ class CycleStore extends ChangeNotifier {
   void startPeriod(DateTime day) {
     final start = dateOnly(day);
     final length = engine.avgPeriodLength;
+    final added = <DateTime>[];
     for (var i = 0; i < length; i++) {
       final d = addDays(start, i);
       if (i > 0 && _periodDays.contains(d)) break;
-      _periodDays.add(d);
+      if (_periodDays.add(d)) added.add(d);
     }
+    _touch(added);
     _changed();
   }
 
@@ -99,14 +130,24 @@ class CycleStore extends ChangeNotifier {
   void endPeriodOn(DateTime day) {
     final p = engine.periodContaining(day);
     if (p == null) return;
-    _periodDays.removeWhere((d) => d.isAfter(dateOnly(day)) && !d.isAfter(p.end));
+    final removed = _periodDays
+        .where((d) => d.isAfter(dateOnly(day)) && !d.isAfter(p.end))
+        .toList();
+    _periodDays.removeAll(removed);
+    _touch(removed);
     _changed();
   }
 
   void setPeriodDays(Set<DateTime> days) {
+    final next = days.map(dateOnly).toSet();
+    final changed = {
+      ..._periodDays.difference(next),
+      ...next.difference(_periodDays),
+    };
     _periodDays
       ..clear()
-      ..addAll(days.map(dateOnly));
+      ..addAll(next);
+    _touch(changed);
     _changed();
   }
 
@@ -117,6 +158,7 @@ class CycleStore extends ChangeNotifier {
     } else {
       _periodDays.remove(d);
     }
+    _touch([d]);
     _changed();
   }
 
@@ -131,11 +173,13 @@ class CycleStore extends ChangeNotifier {
     if (log.flow != null && DayLog.heavyFlows.contains(log.flow)) {
       _periodDays.add(dateOnly(day));
     }
+    _touch([day]);
     _changed();
   }
 
   void updateSettings(void Function(Settings s) change) {
     change(_settings);
+    _settingsStamp = _now;
     _changed();
   }
 
@@ -152,14 +196,30 @@ class CycleStore extends ChangeNotifier {
       ..cycleLength = cycleLength
       ..periodReminder = periodReminder
       ..onboarded = true;
+    _settingsStamp = _now;
     _engine = null;
     if (lastPeriodStart != null) {
       final start = dateOnly(lastPeriodStart);
-      for (var i = 0; i < periodLength; i++) {
-        _periodDays.add(addDays(start, i));
-      }
+      final days = [for (var i = 0; i < periodLength; i++) addDays(start, i)];
+      _periodDays.addAll(days);
+      _touch(days);
     }
     _changed();
+  }
+
+  /// Adds periods imported from another app. Returns how many new days were added.
+  int importPeriods(Iterable<Period> periods) {
+    final added = <DateTime>[];
+    for (final p in periods) {
+      for (var d = p.start; !d.isAfter(p.end); d = addDays(d, 1)) {
+        if (_periodDays.add(d)) added.add(d);
+      }
+    }
+    if (added.isEmpty) return 0;
+    _touch(added);
+    _settings.onboarded = true;
+    _changed();
+    return added.length;
   }
 
   // ---------------------------------------------------------------- PIN
@@ -192,7 +252,7 @@ class CycleStore extends ChangeNotifier {
 
   // ---------------------------------------------------------------- backup
 
-  Map<String, dynamic> _toJson({required bool includePin}) {
+  Map<String, dynamic> _toJson({required bool includePin, bool includeStamps = false}) {
     final days = _periodDays.map(dateKey).toList()..sort();
     final settings = _settings.toJson();
     if (!includePin) {
@@ -205,6 +265,8 @@ class CycleStore extends ChangeNotifier {
       'periodDays': days,
       'logs': _logs.map((k, v) => MapEntry(k, v.toJson())),
       'settings': settings,
+      if (includeStamps) 'stamps': _stamps,
+      if (includeStamps) 'settingsStamp': _settingsStamp,
     };
   }
 
@@ -236,6 +298,15 @@ class CycleStore extends ChangeNotifier {
         ..pinHash = _settings.pinHash
         ..pinSalt = _settings.pinSalt;
     }
+    _stamps.clear();
+    final rawStamps = json['stamps'];
+    if (rawStamps is Map) {
+      rawStamps.forEach((k, v) {
+        if (k is String && v is int) _stamps[k] = v;
+      });
+    }
+    final ss = json['settingsStamp'];
+    _settingsStamp = ss is int ? ss : 0;
     _periodDays
       ..clear()
       ..addAll(days);
@@ -258,6 +329,8 @@ class CycleStore extends ChangeNotifier {
       if (decoded['format'] != backupFormat) return false;
       _apply(decoded, keepPin: true);
       _settings.onboarded = true;
+      _touch([..._periodDays, ..._logs.keys.map(tryParseKey).whereType<DateTime>()]);
+      _settingsStamp = _now;
       _changed();
       return true;
     } catch (_) {
@@ -265,14 +338,106 @@ class CycleStore extends ChangeNotifier {
     }
   }
 
-  /// Erases everything, including the PIN, and returns to onboarding.
+  /// Erases everything on this phone, including the PIN, and returns to onboarding.
   Future<void> eraseAll() async {
     _periodDays.clear();
     _logs.clear();
+    _stamps.clear();
+    _settingsStamp = 0;
     _settings = Settings();
     _engine = null;
+    localRevision++;
     await _prefs.remove(storageKey);
     notifyListeners();
     onScheduleChanged?.call(this);
+  }
+
+  // ---------------------------------------------------------------- sync
+
+  /// Everything that should be identical on all of the user's phones.
+  /// Reminders and the PIN stay per-device.
+  Map<String, dynamic> syncPayload() {
+    final keys = <String>{..._periodDays.map(dateKey), ..._logs.keys, ..._stamps.keys};
+    return {
+      'format': syncFormat,
+      'version': 1,
+      'days': {
+        for (final k in keys)
+          k: {
+            'p': _periodDays.contains(tryParseKey(k)),
+            if (_logs[k] != null) 'log': _logs[k]!.toJson(),
+            't': _stamps[k] ?? 0,
+          },
+      },
+      'settings': {
+        'onboarded': _settings.onboarded,
+        'name': _settings.name,
+        'cycleLength': _settings.cycleLength,
+        'periodLength': _settings.periodLength,
+        'lutealLength': _settings.lutealLength,
+        't': _settingsStamp,
+      },
+    };
+  }
+
+  /// Merges another phone's data: for each day the most recent change wins.
+  /// Returns true if anything here changed.
+  bool mergeSyncPayload(Map<String, dynamic> remote) {
+    if (remote['format'] != syncFormat) {
+      throw const FormatException('Not a Bloom sync file');
+    }
+    var changed = false;
+    final days = remote['days'];
+    if (days is Map) {
+      days.forEach((k, v) {
+        if (k is! String || v is! Map) return;
+        final d = tryParseKey(k);
+        if (d == null) return;
+        final t = v['t'] is int ? v['t'] as int : 0;
+        final local = _stamps[k];
+        final localKnown = local != null || _periodDays.contains(d) || _logs.containsKey(k);
+        if (localKnown && t <= (local ?? 0)) return;
+        if (v['p'] == true) {
+          _periodDays.add(d);
+        } else {
+          _periodDays.remove(d);
+        }
+        final log = v['log'];
+        if (log is Map<String, dynamic>) {
+          final parsed = DayLog.fromJson(log);
+          if (parsed.isEmpty) {
+            _logs.remove(k);
+          } else {
+            _logs[k] = parsed;
+          }
+        } else {
+          _logs.remove(k);
+        }
+        _stamps[k] = t;
+        changed = true;
+      });
+    }
+    final s = remote['settings'];
+    if (s is Map<String, dynamic>) {
+      final t = s['t'] is int ? s['t'] as int : 0;
+      if (t > _settingsStamp) {
+        final incoming = Settings.fromJson(s);
+        _settings
+          ..onboarded = _settings.onboarded || incoming.onboarded
+          ..name = incoming.name
+          ..cycleLength = incoming.cycleLength
+          ..periodLength = incoming.periodLength
+          ..lutealLength = incoming.lutealLength;
+        _settingsStamp = t;
+        changed = true;
+      }
+    }
+    if (changed) {
+      _engine = null;
+      _persist();
+      notifyListeners();
+      onScheduleChanged?.call(this);
+    }
+    return changed;
   }
 }
