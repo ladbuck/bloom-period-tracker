@@ -13,6 +13,7 @@ class Settings {
     this.dailyReminderMinutes = 21 * 60,
     this.pinHash,
     this.pinSalt,
+    this.biometricUnlock = false,
   });
 
   bool onboarded;
@@ -34,6 +35,9 @@ class Settings {
   String? pinHash;
   String? pinSalt;
 
+  /// Unlock with fingerprint / face instead of typing the PIN (device-only).
+  bool biometricUnlock;
+
   bool get hasPin => pinHash != null && pinSalt != null;
 
   Map<String, dynamic> toJson() => {
@@ -49,6 +53,7 @@ class Settings {
         'dailyReminderMinutes': dailyReminderMinutes,
         if (pinHash != null) 'pinHash': pinHash,
         if (pinSalt != null) 'pinSalt': pinSalt,
+        'biometricUnlock': biometricUnlock,
       };
 
   static int _int(Object? v, int fallback, int min, int max) {
@@ -73,5 +78,6 @@ class Settings {
         dailyReminderMinutes: _int(j['dailyReminderMinutes'], 21 * 60, 0, 1439),
         pinHash: j['pinHash'] is String ? j['pinHash'] as String : null,
         pinSalt: j['pinSalt'] is String ? j['pinSalt'] as String : null,
+        biometricUnlock: _bool(j['biometricUnlock'], false),
       );
 }

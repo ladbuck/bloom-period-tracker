@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../data/cycle_store.dart';
 import '../data/settings.dart';
 import '../logic/dates.dart';
+import '../services/biometric_service.dart';
 import '../services/flo_import.dart';
 import '../services/notification_service.dart';
 import '../services/sync_service.dart';
@@ -149,6 +150,7 @@ class SettingsScreen extends StatelessWidget {
                 value: store.hasPin,
                 onChanged: (v) => _togglePin(context, store, v),
               ),
+              if (store.hasPin) _BiometricTile(store: store),
               if (store.hasPin)
                 ListTile(
                   leading: const Icon(Icons.password),
@@ -606,6 +608,54 @@ class _FloPreviewDialogState extends State<_FloPreviewDialog> {
           child: const Text('Import'),
         ),
       ],
+    );
+  }
+}
+
+
+/// "Unlock with fingerprint" switch, shown when a PIN is set.
+class _BiometricTile extends StatefulWidget {
+  const _BiometricTile({required this.store});
+
+  final CycleStore store;
+
+  @override
+  State<_BiometricTile> createState() => _BiometricTileState();
+}
+
+class _BiometricTileState extends State<_BiometricTile> {
+  late final Future<bool> _available = BiometricService.available();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _available,
+      builder: (context, snap) {
+        final available = snap.data ?? false;
+        final on = widget.store.settings.biometricUnlock;
+        return SwitchListTile(
+          secondary: const Icon(Icons.fingerprint),
+          title: const Text('Unlock with fingerprint or face'),
+          subtitle: Text(
+            available || on
+                ? 'Your PIN still works as a backup'
+                : 'Set up a fingerprint or face unlock in your phone settings first',
+          ),
+          value: on,
+          onChanged: !available && !on
+              ? null
+              : (v) async {
+                  if (v) {
+                    // Confirm it works before turning it on.
+                    final ok = await BiometricService.authenticate(
+                      reason: 'Confirm to use fingerprint unlock for Bloom',
+                    );
+                    if (!ok) return;
+                  }
+                  widget.store.updateSettings((s) => s.biometricUnlock = v);
+                },
+        );
+      },
     );
   }
 }

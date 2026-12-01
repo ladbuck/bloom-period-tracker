@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # version: <name>+<build>. CI overrides the build number with the GitHub run number,
 # so every APK can be installed over the previous one.
-version: 1.1.0+1
+version: 1.2.0+1
 
 environment:
   sdk: ^3.10.0
@@ -23,6 +23,9 @@ dependencies:
   cryptography: ^2.7.0
   file_selector: ^1.0.3
   archive: ^4.0.0
+  # v1.2: fingerprint / face unlock
+  local_auth: ^3.0.0
+  local_auth_android: ^2.0.0
 
 dev_dependencies:
   flutter_test:

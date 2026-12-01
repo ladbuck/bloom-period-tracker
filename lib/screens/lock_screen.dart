@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/cycle_store.dart';
+import '../services/biometric_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -176,6 +177,9 @@ class LockGate extends StatefulWidget {
   final CycleStore store;
   final Widget child;
 
+  /// Whether the lock screen is currently covering the app.
+  static bool isLocked = false;
+
   @override
   State<LockGate> createState() => _LockGateState();
 }
@@ -186,11 +190,28 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   late bool _locked = widget.store.hasPin;
   DateTime? _backgroundedAt;
   bool _confirmErase = false;
+  bool _biometricBusy = false;
+
+  bool get _useBiometric => widget.store.settings.biometricUnlock && widget.store.hasPin;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_locked) _promptBiometricSoon();
+  }
+
+  void _promptBiometricSoon() {
+    if (!_useBiometric) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tryBiometric());
+  }
+
+  Future<void> _tryBiometric() async {
+    if (_biometricBusy || !_locked || !_useBiometric) return;
+    _biometricBusy = true;
+    final ok = await BiometricService.authenticate();
+    _biometricBusy = false;
+    if (ok && mounted) setState(() => _locked = false);
   }
 
   @override
@@ -213,6 +234,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
             widget.store.hasPin &&
             DateTime.now().difference(at) >= _grace) {
           setState(() => _locked = true);
+          _promptBiometricSoon();
         }
         break;
       default:
@@ -223,6 +245,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final showLock = _locked && widget.store.hasPin;
+    LockGate.isLocked = showLock;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -251,9 +274,20 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
           if (ok) setState(() => _locked = false);
           return ok;
         },
-        footer: TextButton(
-          onPressed: () => setState(() => _confirmErase = true),
-          child: const Text('Forgot PIN?'),
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_useBiometric)
+              TextButton.icon(
+                onPressed: _tryBiometric,
+                icon: const Icon(Icons.fingerprint, size: 28),
+                label: const Text('Use fingerprint'),
+              ),
+            TextButton(
+              onPressed: () => setState(() => _confirmErase = true),
+              child: const Text('Forgot PIN?'),
+            ),
+          ],
         ),
       );
 

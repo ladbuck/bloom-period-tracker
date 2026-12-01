@@ -18,7 +18,7 @@ Built with Flutter. The APK is compiled automatically by GitHub Actions.</p>
 - **Daily log** — flow, LH ovulation test, 15 symptoms, 13 moods, sex & sex drive, discharge, basal body temperature, weight, water and notes.
 - **Insights** — average cycle and period length, regularity, what Bloom has learned (confidence, accuracy on your own history, luteal phase), cycle history with detected ovulation, your symptom patterns, BBT and weight charts.
 - **Reminders** — period coming (1–3 days before), fertile window, and a daily check-in, all scheduled on the phone.
-- **Privacy** — no ads, no analytics, no account needed. Optional PIN lock. Internet is used only for the optional encrypted Drive backup.
+- **Privacy** — no ads, no analytics, no account needed. Optional PIN lock with fingerprint / face unlock. Internet is used only for the optional encrypted Drive backup.
 - **Encrypted Google Drive sync** — sign in with Google; data is encrypted on the phone (AES-256-GCM, key from your passphrase) and stored in Bloom's hidden folder in *your* Drive. Sync between phones, newest change per day wins.
 - **Import from Flo** — read the data export Flo emails you (JSON or password-protected zip) and learn from your whole history.
 - **Backup & restore** — also copy all data as JSON to the clipboard and paste it back on any phone.

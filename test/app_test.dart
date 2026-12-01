@@ -175,6 +175,31 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('back goes to Today first, then asks before leaving', (tester) async {
+    usePhoneScreen(tester);
+    final store = await seededStore();
+    await tester.pumpWidget(BloomApp(store: store));
+    await tester.pumpAndSettle();
+
+    Future<void> pressBack() async {
+      // ignore: invalid_use_of_protected_member
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await tapNav(tester, 'Insights');
+    await pressBack();
+    expect(find.text('Hi, Mira 👋'), findsOneWidget);
+    expect(find.text('Exit Bloom?'), findsNothing);
+
+    await pressBack();
+    expect(find.text('Exit Bloom?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit Bloom?'), findsNothing);
+    expect(find.text('Hi, Mira 👋'), findsOneWidget);
+  });
+
   testWidgets('app lock asks for the PIN', (tester) async {
     usePhoneScreen(tester);
     final store = await seededStore();

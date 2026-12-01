@@ -73,6 +73,8 @@ dependencies {
     // when desugaring is enabled (flutter/flutter#110658).
     implementation("androidx.window:window:1.0.0")
     implementation("androidx.window:window-java:1.0.0")
+    // AppCompat themes: local_auth's biometric dialog needs them on Android 8 and below.
+    implementation("androidx.appcompat:appcompat:1.7.0")
 }
 
 flutter {

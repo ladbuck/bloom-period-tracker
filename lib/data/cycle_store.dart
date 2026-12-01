@@ -246,7 +246,8 @@ class CycleStore extends ChangeNotifier {
   void clearPin() {
     _settings
       ..pinSalt = null
-      ..pinHash = null;
+      ..pinHash = null
+      ..biometricUnlock = false;
     _changed(schedule: false);
   }
 
@@ -258,6 +259,7 @@ class CycleStore extends ChangeNotifier {
     if (!includePin) {
       settings.remove('pinHash');
       settings.remove('pinSalt');
+      settings.remove('biometricUnlock');
     }
     return {
       'format': backupFormat,
@@ -296,7 +298,8 @@ class CycleStore extends ChangeNotifier {
     if (keepPin) {
       settings
         ..pinHash = _settings.pinHash
-        ..pinSalt = _settings.pinSalt;
+        ..pinSalt = _settings.pinSalt
+        ..biometricUnlock = _settings.biometricUnlock;
     }
     _stamps.clear();
     final rawStamps = json['stamps'];
